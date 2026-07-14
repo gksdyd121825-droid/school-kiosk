@@ -649,6 +649,12 @@
     window.addEventListener('resize', () => { renderCanvasSchedule(); });
 
     // [최적화] 데이터 로드 (캐시 우선 전략)
+    // ===== 홈 학교(동강중)만 Supabase 캐시 사용, 그 외에는 NEIS 직접 조회 =====
+    const HOME_SCHOOL = { name: '동강중학교', region: '충청남도' };
+    function isHomeSchool(s) {
+        return !!s && s.SCHUL_NM === HOME_SCHOOL.name && (!HOME_SCHOOL.region || s.LCTN_SC_NM === HOME_SCHOOL.region);
+    }
+
     async function loadAllData() {
         if(!selectedSchool) return;
         const dateStr = document.getElementById('dateSelect').value;
@@ -659,28 +665,35 @@
         const classNum = document.getElementById('classSelect').value;
         loadingIndicator.style.display = 'flex';
 
-        await loadBasicTimetable();
-
-        // 1) Supabase 캐시(새벽 수집분)에서 먼저 읽기 — 아침 NEIS 과부하 회피
+        const home = isHomeSchool(selectedSchool);
         let rows = [];
         let mealRows = [];
-        try {
-            const { data, error } = await supabase
-                .from('neis_cache')
-                .select('timetable, meal')
-                .eq('cache_date', dateVal)
-                .maybeSingle();
-            if (!error && data) {
-                rows = Array.isArray(data.timetable) ? data.timetable : [];
-                mealRows = Array.isArray(data.meal) ? data.meal : [];
-                setConn(true);
-            }
-        } catch(e) { console.warn('Supabase 읽기 실패', e); setConn(false); }
 
-        // 2) 캐시에 없을 때만 NEIS 직접 호출(예비)
-        if (rows.length === 0) {
-            const fresh = await fetchNeisTimetableDirect(dateVal);
-            if (fresh.length) rows = fresh;
+        if (home) {
+            // 홈 학교: Supabase 캐시 우선 (아침 과부하 회피) + 기초/즉석수정 적용
+            await loadBasicTimetable();
+            try {
+                const { data, error } = await supabase
+                    .from('neis_cache')
+                    .select('timetable, meal')
+                    .eq('cache_date', dateVal)
+                    .maybeSingle();
+                if (!error && data) {
+                    rows = Array.isArray(data.timetable) ? data.timetable : [];
+                    mealRows = Array.isArray(data.meal) ? data.meal : [];
+                    setConn(true);
+                }
+            } catch(e) { console.warn('Supabase 읽기 실패', e); setConn(false); }
+            if (rows.length === 0) {
+                const fresh = await fetchNeisTimetableDirect(dateVal);
+                if (fresh.length) rows = fresh;
+            }
+        } else {
+            // 다른 학교: NEIS에서 바로 조회 (캐시/기초시간표/즉석수정 미적용)
+            basicTimetableData = {};
+            currentCustomData = {};
+            if (editsChannel) { supabase.removeChannel(editsChannel); editsChannel = null; }
+            rows = await fetchNeisTimetableDirect(dateVal);
         }
 
         // 학년/반 선택에 맞게 필터
@@ -690,11 +703,13 @@
         renderCanvasSchedule();
         loadingIndicator.style.display = 'none';
 
-        // 3) 일일 즉석수정 로드 + 실시간 구독
-        await reloadDailyEdits(dateVal);
-        subscribeDailyEdits(dateVal);
+        // 즉석수정 실시간 구독 (홈 학교만)
+        if (home) {
+            await reloadDailyEdits(dateVal);
+            subscribeDailyEdits(dateVal);
+        }
 
-        // 4) 급식
+        // 급식
         if (mealRows.length === 0) mealRows = await fetchNeisMealDirect(dateVal);
         renderMealFromRows(mealRows);
     }
