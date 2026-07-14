@@ -1,0 +1,10 @@
+{
+  "name": "neis-collector",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "NEIS 시간표/급식 새벽 수집 -> Supabase",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0"
+  }
+}
