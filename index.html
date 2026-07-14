@@ -312,14 +312,16 @@
     }
 
     // Supabase는 anon 키로 바로 접근 — 별도 로그인 불필요
-    (function startApp() {
+    // 모든 상위 선언(lastCheckedDate 등)이 끝난 뒤 시작 (초기화 순서 오류 방지)
+    function startApp() {
         if (!selectedSchool) {
             document.getElementById('setupPanel').style.display = 'flex';
         } else {
             startAutoSwitch();
             loadAllData();
         }
-    })();
+    }
+    setTimeout(startApp, 0);
 
     let lastCheckedDate = getKstDateString();
     
