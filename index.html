@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>24인치 키오스크 모드 - 스마트 알리미</title>
 <script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap');
     body { font-family: 'Noto Sans KR', sans-serif; overflow: hidden; }
@@ -160,6 +161,19 @@
                 <input id="adminPwInput" type="text" value="admin123" class="w-full px-4 py-3 text-xl border-2 border-gray-300 rounded-lg">
                 <p class="text-sm text-gray-400 mt-1">화면 UI 보호용입니다. 데이터 보호는 Firebase 보안 규칙으로 설정하세요.</p>
             </div>
+        </div>
+        <div class="space-y-4 p-6 bg-emerald-50 rounded-xl border border-emerald-200">
+            <h3 class="text-xl font-bold text-gray-800">📚 기초 시간표 관리</h3>
+            <p class="text-base text-gray-600">기초(기준) 시간표를 넣어두면, 실제 시간표가 이와 다를 때만 빨갛게 표시됩니다.</p>
+            <p class="text-sm text-gray-500 leading-relaxed">① <b>직접 입력</b>: 화면 상단 <b>✏️ 수정 → 🛠️ 기초시간표 수정</b>에서 학년·반·요일을 고르고 칸을 눌러 입력.<br>② <b>엑셀 업로드</b>: 아래 양식을 받아 <b>학급별 시트</b>(예: 2-1)에 채운 뒤 업로드하세요.</p>
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button id="downloadBasicTemplateBtn" type="button" class="flex-1 px-5 py-3 bg-white border-2 border-emerald-500 text-emerald-700 rounded-lg text-lg font-bold hover:bg-emerald-100">⬇️ 양식 엑셀 다운로드</button>
+                <label class="flex-1 px-5 py-3 bg-emerald-600 text-white rounded-lg text-lg font-bold hover:bg-emerald-700 text-center cursor-pointer">
+                    ⬆️ 엑셀 업로드
+                    <input id="basicExcelInput" type="file" accept=".xlsx,.xls" class="hidden">
+                </label>
+            </div>
+            <p id="basicExcelStatus" class="text-sm text-gray-500 min-h-[1.25rem]"></p>
         </div>
         <div class="pt-4 flex justify-end border-t mt-4">
             <button id="saveAndLoadBtn" class="w-full px-8 py-4 bg-indigo-600 text-white rounded-xl text-2xl font-bold hover:bg-indigo-700 shadow-lg">설정 저장 및 시작</button>
@@ -1017,5 +1031,113 @@
         t.style.opacity = '1';
         setTimeout(() => t.style.opacity = '0', 2000);
     }
+
+    // ===== 기초 시간표 엑셀 관리 =====
+    const DAY_COLS = ['월','화','수','목','금']; // 0->D1(월) ... 4->D5(금)
+
+    // 전체 학급 목록 [{g,c}] 을 neis_cache(기준일)에서 추출
+    async function getAllClassList() {
+        const map = new Map();
+        try {
+            const dateVal = (document.getElementById('dateSelect').value || '').replace(/-/g,'');
+            let rows = [];
+            if (dateVal) {
+                const { data } = await supabase.from('neis_cache').select('timetable').eq('cache_date', dateVal).maybeSingle();
+                if (data && Array.isArray(data.timetable)) rows = data.timetable;
+            }
+            if (!rows.length) rows = currentNeisData;
+            rows.forEach(d => {
+                if (d && d.GRADE != null && d.CLASS_NM != null)
+                    map.set(`${d.GRADE}-${d.CLASS_NM}`, { g: String(d.GRADE), c: String(d.CLASS_NM) });
+            });
+        } catch(e) { console.warn('학급 목록 조회 실패', e); }
+        let list = Array.from(map.values());
+        if (!list.length) list = [{g:'1',c:'1'},{g:'2',c:'1'},{g:'3',c:'1'}];
+        list.sort((a,b)=> a.g===b.g ? (parseInt(a.c)-parseInt(b.c)) : (parseInt(a.g)-parseInt(b.g)));
+        return list;
+    }
+
+    async function downloadBasicTemplate() {
+        if (typeof XLSX === 'undefined') { showToast('엑셀 모듈 로딩 중입니다. 잠시 후 다시 시도하세요.'); return; }
+        const periods = kioskConfig.periods;
+        const classes = await getAllClassList();
+        await loadBasicTimetable();
+        const wb = XLSX.utils.book_new();
+        classes.forEach(({g, c}) => {
+            const aoa = [['교시', ...DAY_COLS]];
+            for (let p = 1; p <= periods; p++) {
+                const row = [p];
+                for (let d = 1; d <= 5; d++) row.push(basicTimetableData[`D${d}_G${g}_C${c}_P${p}`] || '');
+                aoa.push(row);
+            }
+            const ws = XLSX.utils.aoa_to_sheet(aoa);
+            ws['!cols'] = [{wch:6},{wch:14},{wch:14},{wch:14},{wch:14},{wch:14}];
+            XLSX.utils.book_append_sheet(wb, ws, `${g}-${c}`);
+        });
+        XLSX.writeFile(wb, '기초시간표_양식.xlsx');
+        showToast('양식을 다운로드했습니다. 학급별 시트에 채워주세요.');
+    }
+
+    async function chunkedUpsert(rows) {
+        for (let i = 0; i < rows.length; i += 100) {
+            const { error } = await supabase.from('basic_timetable').upsert(rows.slice(i, i+100));
+            if (error) throw error;
+        }
+    }
+    async function chunkedDelete(keys) {
+        for (let i = 0; i < keys.length; i += 50) {
+            const { error } = await supabase.from('basic_timetable').delete().in('cell_key', keys.slice(i, i+50));
+            if (error) throw error;
+        }
+    }
+
+    async function uploadBasicExcel(file) {
+        const statusEl = document.getElementById('basicExcelStatus');
+        if (typeof XLSX === 'undefined') { statusEl.textContent = '엑셀 모듈 로딩 중입니다. 잠시 후 다시 시도하세요.'; return; }
+        try {
+            statusEl.textContent = '업로드 중...';
+            const buf = await file.arrayBuffer();
+            const wb = XLSX.read(buf, { type: 'array' });
+            const upserts = [];
+            const emptyKeys = [];
+            let classCount = 0;
+            wb.SheetNames.forEach(name => {
+                const m = String(name).trim().match(/^(\d+)\s*-\s*(\d+)$/);
+                if (!m) return;
+                const g = m[1], c = m[2];
+                classCount++;
+                const aoa = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, blankrows: false });
+                for (let r = 1; r < aoa.length; r++) {
+                    const row = aoa[r] || [];
+                    const p = parseInt(row[0]);
+                    if (!p || p < 1 || p > 20) continue;
+                    for (let d = 1; d <= 5; d++) {
+                        const key = `D${d}_G${g}_C${c}_P${p}`;
+                        const val = (row[d] == null ? '' : String(row[d]).trim());
+                        if (val) upserts.push({ cell_key: key, subject: val });
+                        else emptyKeys.push(key);
+                    }
+                }
+            });
+            if (classCount === 0) { statusEl.textContent = '학급 시트를 찾지 못했습니다. 시트 이름이 "2-1" 형식인지 확인하세요.'; showToast('업로드 실패: 시트 이름 확인'); return; }
+            if (upserts.length) await chunkedUpsert(upserts);
+            if (emptyKeys.length) await chunkedDelete(emptyKeys);
+            await loadBasicTimetable();
+            renderCanvasSchedule();
+            statusEl.textContent = `완료: ${classCount}개 학급, ${upserts.length}칸 저장됨.`;
+            showToast('기초 시간표가 저장되었습니다.');
+        } catch (e) {
+            console.error(e);
+            statusEl.textContent = '업로드 실패: ' + (e.message || e);
+            showToast('업로드 실패');
+        }
+    }
+
+    document.getElementById('downloadBasicTemplateBtn').onclick = downloadBasicTemplate;
+    document.getElementById('basicExcelInput').onchange = (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (f) uploadBasicExcel(f);
+        e.target.value = '';
+    };
   </script>
 </body></html>
