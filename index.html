@@ -23,6 +23,13 @@
         display: none; align-items: center; justify-content: center;
     }
     canvas.editing { cursor: pointer; }
+    /* 급식: 모바일은 내용만큼 늘어나고 스크롤, 큰 화면(키오스크)은 기존 균등분할 유지 */
+    .meal-items { grid-template-rows: auto; }
+    .meal-card { height: auto; }
+    @media (min-width: 1024px) {
+        .meal-items { grid-template-rows: repeat(var(--item-count), minmax(0, 1fr)); }
+        .meal-card { height: 100%; }
+    }
 </style>
 </head>
 <body class="bg-gray-100 text-gray-800 h-screen w-screen flex flex-col">
@@ -74,8 +81,8 @@
         </div>
     </div>
     
-    <div id="mealSection" class="absolute inset-0 p-6 flex flex-col fade-in" style="display: none;">
-        <div id="mealContainer" class="w-full h-full grid grid-cols-3 gap-8"></div>
+    <div id="mealSection" class="absolute inset-0 p-3 lg:p-6 flex flex-col fade-in" style="display: none;">
+        <div id="mealContainer" class="w-full h-full grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-8 overflow-y-auto lg:overflow-hidden custom-scrollbar"></div>
     </div>
   </main>
 
@@ -189,7 +196,7 @@
 
     // ===== Supabase 설정 (anon 키는 공개되어도 안전합니다) =====
     const SUPABASE_URL = "https://jeqjpcrtbusipdjnnmwa.supabase.co";
-    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImplcWpwY3J0YnVzaXBkam5ubXdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIzNzg2OTYsImV4cCI6MjA5Nzk1NDY5Nn0._Z40Ab_B9FeAs5egRy7s3LH8Y_2MN720BlstFxK2kgE";
+    const SUPABASE_ANON_KEY = "public key: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImplcWpwY3J0YnVzaXBkam5ubXdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIzNzg2OTYsImV4cCI6MjA5Nzk1NDY5Nn0._Z40Ab_B9FeAs5egRy7s3LH8Y_2MN720BlstFxK2kgE";
 
     // [추가] 키오스크 설정 (localStorage)
     const kioskConfig = { switchSec: 30, periods: 7, adminPw: 'admin123' };
@@ -793,22 +800,22 @@
 
                     let menuHtml = '';
                     filteredItems.forEach(item => {
-                        menuHtml += `<div class="bg-gray-50 p-4 rounded-xl border border-gray-100 shadow-sm flex flex-col justify-center"><span class="text-3xl font-black text-gray-900 break-keep leading-snug text-center">${item.name}</span></div>`;
+                        menuHtml += `<div class="bg-gray-50 p-2 lg:p-4 rounded-xl border border-gray-100 shadow-sm flex flex-col justify-center"><span class="text-xl lg:text-3xl font-black text-gray-900 break-keep leading-snug text-center">${item.name}</span></div>`;
                     });
-                    finalHtml += `<div class="flex flex-col h-full bg-white rounded-3xl shadow-lg overflow-hidden border border-gray-200">
-                        <div class="${theme.headerBg} text-white p-5 flex flex-col justify-center h-[120px] shrink-0 relative overflow-hidden">
-                            <div class="flex justify-center items-center gap-4 z-10"><span class="text-5xl filter drop-shadow-md">${theme.icon}</span><h3 class="text-4xl font-black tracking-wider drop-shadow-sm">${typeName}</h3></div>
+                    finalHtml += `<div class="meal-card flex flex-col bg-white rounded-3xl shadow-lg overflow-hidden border border-gray-200">
+                        <div class="${theme.headerBg} text-white p-3 lg:p-5 flex flex-col justify-center h-[72px] lg:h-[120px] shrink-0 relative overflow-hidden">
+                            <div class="flex justify-center items-center gap-3 lg:gap-4 z-10"><span class="text-3xl lg:text-5xl filter drop-shadow-md">${theme.icon}</span><h3 class="text-2xl lg:text-4xl font-black tracking-wider drop-shadow-sm">${typeName}</h3></div>
                             <div class="absolute -bottom-10 -right-10 w-40 h-40 bg-white opacity-10 rounded-full"></div>
                         </div>
-                        <div class="flex-1 flex flex-col overflow-hidden bg-white"><div class="flex-1 p-4 grid gap-3" style="grid-template-rows: repeat(${itemCount}, minmax(0, 1fr));">${menuHtml}</div></div>
+                        <div class="flex-1 flex flex-col overflow-hidden bg-white"><div class="meal-items flex-1 p-2 lg:p-4 grid gap-2 lg:gap-3" style="--item-count: ${itemCount};">${menuHtml}</div></div>
                     </div>`;
                 });
             } else {
-                finalHtml = '<div class="col-span-3 flex items-center justify-center text-4xl text-gray-400 font-bold h-full">오늘은 급식 정보가 없습니다.</div>';
+                finalHtml = '<div class="col-span-1 lg:col-span-3 flex items-center justify-center text-2xl lg:text-4xl text-gray-400 font-bold h-full py-16">오늘은 급식 정보가 없습니다.</div>';
             }
             container.innerHTML = finalHtml;
         } catch(e) { 
-            container.innerHTML = '<div class="col-span-3 flex items-center justify-center text-4xl text-red-400 font-bold h-full">데이터 로딩 실패</div>'; 
+            container.innerHTML = '<div class="col-span-1 lg:col-span-3 flex items-center justify-center text-2xl lg:text-4xl text-red-400 font-bold h-full py-16">데이터 로딩 실패</div>'; 
         }
     }
 
