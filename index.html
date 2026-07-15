@@ -9,6 +9,18 @@
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap');
     body { font-family: 'Noto Sans KR', sans-serif; overflow: hidden; }
+    /* 모바일: 헤더/급식이 잘리지 않도록 세로 배치 + 스크롤 허용 */
+    @media (max-width: 1023px) {
+        body { overflow-y: auto; height: auto; min-height: 100vh; }
+        #mainHeader { height: auto !important; min-height: 56px; padding: 8px 12px; }
+        #schoolNameDisplay { font-size: 1.125rem; }
+        main { height: auto !important; overflow: visible !important; }
+        /* 시간표: 캔버스가 높이를 재므로 명확한 높이 유지 */
+        #scheduleSection { position: static !important; height: 78vh !important; }
+        /* 급식: 내용만큼 늘어나 전부 보이게 */
+        #mealSection { position: static !important; height: auto !important; padding-bottom: 24px; }
+        #mealContainer { height: auto !important; overflow: visible !important; }
+    }
     .loading-spinner{border:4px solid #f3f3f3;border-top:4px solid #4f46e5;border-radius:50%;width:40px;height:40px;animation:spin 1s linear infinite;}
     @keyframes spin{0%{transform:rotate(0)}100%{transform:rotate(360deg)}}
     .fade-in { animation: fadeIn 0.5s ease-in-out; }
@@ -34,12 +46,12 @@
 </head>
 <body class="bg-gray-100 text-gray-800 h-screen w-screen flex flex-col">
 
-  <header id="mainHeader" class="bg-white px-8 py-4 flex justify-between items-center shadow-md h-[10vh] shrink-0 z-50 transition-colors duration-300 relative">
-    <div class="flex items-center gap-6 z-10">
-        <h1 id="schoolNameDisplay" class="text-4xl font-black tracking-tight text-gray-900">학교를 선택해주세요</h1>
+  <header id="mainHeader" class="bg-white px-3 lg:px-8 py-2 lg:py-4 flex flex-wrap lg:flex-nowrap justify-between items-center gap-y-2 shadow-md lg:h-[10vh] shrink-0 z-50 transition-colors duration-300 relative">
+    <div class="flex items-center gap-2 lg:gap-6 z-10 shrink-0">
+        <h1 id="schoolNameDisplay" class="text-lg lg:text-4xl font-black tracking-tight text-gray-900 whitespace-nowrap">학교를 선택해주세요</h1>
     </div>
     <div id="headerDateDisplay" class="absolute left-1/2 top-1/2 transform -translate-x-1/2 -translate-y-1/2 text-5xl font-black text-gray-800 tracking-wider hidden md:block whitespace-nowrap z-0"></div>
-    <div class="flex items-center gap-4 z-10">
+    <div class="flex flex-wrap items-center justify-end gap-2 lg:gap-4 z-10">
         <div id="basicModeControls" class="hidden flex items-center gap-3 bg-gray-50 p-1.5 rounded-xl border border-gray-200 shadow-inner mr-4">
             <select id="basicGradeSelect" class="px-3 py-2 rounded-lg border border-gray-300 text-lg font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white">
                 <option value="1">1학년</option><option value="2">2학년</option><option value="3">3학년</option>
@@ -56,11 +68,11 @@
                 <button class="day-btn px-3 py-1 rounded-md text-lg font-bold text-gray-500 hover:bg-emerald-50 hover:text-emerald-600 transition" data-day="5">금</button>
             </div>
         </div>
-        <button id="toggleEditTargetBtn" class="hidden bg-white hover:bg-gray-50 text-gray-700 px-5 py-3 rounded-xl font-bold transition flex items-center gap-2 text-lg border-2 border-gray-300 shadow-sm">🛠️ 기초시간표 수정</button>
-        <button id="directEditBtn" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-6 py-3 rounded-xl font-bold transition flex items-center gap-2 text-xl border border-gray-300">✏️ 수정</button>
-        <button id="downloadCodeBtn" class="text-4xl text-gray-400 hover:text-indigo-600 transition p-2">⬇️</button>
-        <span id="connStatus" class="text-base font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-700">● 온라인</span>
-        <button id="settingsBtn" class="text-4xl text-gray-400 hover:text-gray-600 transition p-2">⚙️</button>
+        <button id="toggleEditTargetBtn" class="hidden bg-white hover:bg-gray-50 text-gray-700 px-3 py-1.5 lg:px-5 lg:py-3 rounded-xl font-bold transition flex items-center gap-1 lg:gap-2 text-sm lg:text-lg border-2 border-gray-300 shadow-sm whitespace-nowrap">🛠️ 기초시간표 수정</button>
+        <button id="directEditBtn" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 lg:px-6 lg:py-3 rounded-xl font-bold transition flex items-center gap-1 lg:gap-2 text-sm lg:text-xl border border-gray-300 whitespace-nowrap">✏️ 수정</button>
+        <button id="downloadCodeBtn" class="text-xl lg:text-4xl text-gray-400 hover:text-indigo-600 transition p-1 lg:p-2">⬇️</button>
+        <span id="connStatus" class="text-xs lg:text-base font-bold px-2 lg:px-3 py-0.5 lg:py-1 rounded-full bg-emerald-100 text-emerald-700 whitespace-nowrap">● 온라인</span>
+        <button id="settingsBtn" class="text-xl lg:text-4xl text-gray-400 hover:text-gray-600 transition p-1 lg:p-2">⚙️</button>
     </div>
   </header>
 
