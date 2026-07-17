@@ -208,7 +208,7 @@
 
     // ===== Supabase 설정 (anon 키는 공개되어도 안전합니다) =====
     const SUPABASE_URL = "https://jeqjpcrtbusipdjnnmwa.supabase.co";
-    const SUPABASE_ANON_KEY = "public key: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImplcWpwY3J0YnVzaXBkam5ubXdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIzNzg2OTYsImV4cCI6MjA5Nzk1NDY5Nn0._Z40Ab_B9FeAs5egRy7s3LH8Y_2MN720BlstFxK2kgE";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImplcWpwY3J0YnVzaXBkam5ubXdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIzNzg2OTYsImV4cCI6MjA5Nzk1NDY5Nn0._Z40Ab_B9FeAs5egRy7s3LH8Y_2MN720BlstFxK2kgE";
 
     // [추가] 키오스크 설정 (localStorage)
     const kioskConfig = { switchSec: 30, periods: 7, adminPw: 'admin123' };
@@ -410,7 +410,14 @@
     const passwordModal = document.getElementById('passwordModal');
     const editSubjectModal = document.getElementById('editSubjectModal');
     
-    document.getElementById('settingsBtn').onclick = () => setupPanel.style.display = 'flex';
+    document.getElementById('settingsBtn').onclick = () => {
+        // 학교 미선택(최초 설정) 상태에서는 바로 열기
+        if (!selectedSchool) { setupPanel.style.display = 'flex'; return; }
+        document.getElementById('passwordInput').value = '';
+        onPasswordVerified = () => { setupPanel.style.display = 'flex'; };
+        passwordModal.style.display = 'flex';
+        document.getElementById('passwordInput').focus();
+    };
     document.getElementById('closeSetupBtn').onclick = () => {
         setupPanel.style.display = 'none';
         if(editTarget === 'basic') {
